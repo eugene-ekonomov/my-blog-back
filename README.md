@@ -4,22 +4,27 @@
 
 ## Стек
 - Java 21
-- Spring Framework 6
+- Spring Boot 3.5
 - PostgreSQL
 - Lombok
 - Jackson 2
-- Maven 3
+- Gradle
 - JUnit 5
 - Liquibase
 - Testcontainers
 - HikariCP
 - Docker
 
+## Переменные окружения
+
+`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` передаются приложению из
+`docker-compose.yml`.
+
 ## Сборка и запуск
 
 ```bash
 docker compose down
-mvn clean package
+./gradlew clean bootJar
 docker compose up --build --wait -d
 docker logs -f my-blog-back-container
 ```
@@ -32,7 +37,7 @@ docker exec -it blog-db psql -U blog_user -d blog
 ## Тесты
 
 ```bash
-mvn clean test
+./gradlew test
 ```
 
 Интеграционные тесты (DAO и MVC) поднимают реальный PostgreSQL через Testcontainers, поэтому нужен запущенный Docker.
@@ -42,23 +47,10 @@ mvn clean test
 
 ```bash 
 docker compose down -v
-mvn clean package
+./gradlew clean bootJar
 docker compose up --build --wait -d
 docker logs -f my-blog-back-container
 ```
-
-## Деплой в сервлет-контейнер
-`mvn clean package` собирает `target/ROOT.war`. Запуск в Tomcat описан в `Dockerfile` (`tomcat:11-jdk21`): 
-WAR копируется в `webapps/ROOT.war`, приложение доступно по корню (`/`).
-
-Для ручного деплоя в Tomcat 11 на JDK 21 положить `ROOT.war` в `webapps/` и задать переменные окружения:
-
-- `SPRING_DATASOURCE_URL`
-- `SPRING_DATASOURCE_USERNAME`
-- `SPRING_DATASOURCE_PASSWORD`
-- `SPRING_DATASOURCE_DRIVER`
-
-Схема БД накатывается автоматически через Liquibase при старте.
 
 ## Использование
 Базовый URL: `http://localhost:8080`.

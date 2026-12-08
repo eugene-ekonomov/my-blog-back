@@ -10,8 +10,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      - CATALINA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
-      - SPRING_DATASOURCE_DRIVER=org.postgresql.Driver
+      - JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/blog
       - SPRING_DATASOURCE_USERNAME=blog_user
       - SPRING_DATASOURCE_PASSWORD=blog_pass
