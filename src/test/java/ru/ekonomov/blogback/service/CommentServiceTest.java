@@ -1,18 +1,13 @@
 package ru.ekonomov.blogback.service;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ru.ekonomov.blogback.model.Comment;
 import ru.ekonomov.blogback.model.dto.CreateCommentRequest;
 import ru.ekonomov.blogback.model.dto.EditCommentRequest;
-import ru.ekonomov.blogback.repository.CommentRepository;
 
 import java.sql.SQLException;
 import java.time.ZonedDateTime;
@@ -24,14 +19,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
-public class CommentServiceTest {
-
-    @Mock
-    CommentRepository commentRepository;
-
-    @InjectMocks
-    CommentService commentService;
+public class CommentServiceTest extends AbstractServiceTest {
 
     @Test
     void createIfPostDoesntExist() {

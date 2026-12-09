@@ -1,15 +1,10 @@
 package ru.ekonomov.blogback.service;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ru.ekonomov.blogback.model.Post;
 import ru.ekonomov.blogback.model.dto.EditPostRequest;
-import ru.ekonomov.blogback.repository.PostRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -18,13 +13,7 @@ import java.util.OptionalInt;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
-public class PostServiceTest {
-    @Mock
-    PostRepository postRepository;
-
-    @InjectMocks
-    PostService postService;
+public class PostServiceTest extends AbstractServiceTest {
 
     @Test
     void findPageParsesTagsAndTitle() {
@@ -96,8 +85,9 @@ public class PostServiceTest {
     void updateIfPostDoesntExist() {
         when(postRepository.update(anyLong(), any())).thenReturn(Optional.empty());
 
-        var ex = assertThrows(ResponseStatusException.class, () ->
-                postService.update(42L, new EditPostRequest(42L, "title", "text", List.of())));
+        var editPostRequest = new EditPostRequest(42L, "title", "text", List.of());
+
+        var ex = assertThrows(ResponseStatusException.class, () -> postService.update(42L, editPostRequest));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
