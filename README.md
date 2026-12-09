@@ -24,7 +24,7 @@
 
 ```bash
 docker compose down
-./gradlew clean bootJar
+./gradlew bootJar
 docker compose up --build --wait -d
 docker logs -f my-blog-back-container
 ```
@@ -41,13 +41,13 @@ docker exec -it blog-db psql -U blog_user -d blog
 ```
 
 Интеграционные тесты (DAO и MVC) поднимают реальный PostgreSQL через Testcontainers, поэтому нужен запущенный Docker.
-Юнит-тесты сервисов работают на Mockito и Docker не требуют.
+Тесты сервисов используют Spring Boot Test с моками репозиториев, и Docker не требуют.
 
 ## Осторожно! Сборка и запуск с удалением тома базы данных, только для удобства разработки!
 
 ```bash 
 docker compose down -v
-./gradlew clean bootJar
+./gradlew bootJar
 docker compose up --build --wait -d
 docker logs -f my-blog-back-container
 ```
