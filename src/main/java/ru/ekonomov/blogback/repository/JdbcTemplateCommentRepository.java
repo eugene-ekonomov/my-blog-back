@@ -50,14 +50,21 @@ public class JdbcTemplateCommentRepository implements CommentRepository {
                 postId).stream().findFirst();
     }
 
+    /**
+     * Пустой результат означает, что поста с указанным id не существует.
+     */
     @Override
-    public Comment create(long postId, Comment comment) {
-        return jdbcTemplate.queryForObject("""
-                        insert into comments(post_id, text) values(?, ?)
-                        returning id, post_id, text, created_at""",
-                COMMENT_ROW_MAPPER,
-                postId,
-                comment.getText());
+    public Optional<Comment> create(long postId, Comment comment) {
+        return jdbcTemplate.query("""
+                                insert into comments(post_id, text)
+                                select ?, ?
+                                    where exists (select 1 from posts where id = ?)
+                                returning id, post_id, text, created_at""",
+                        COMMENT_ROW_MAPPER,
+                        postId,
+                        comment.getText(),
+                        postId)
+                .stream().findFirst();
     }
 
     @Override

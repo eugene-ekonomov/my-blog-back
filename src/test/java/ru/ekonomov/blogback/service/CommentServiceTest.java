@@ -2,14 +2,12 @@ package ru.ekonomov.blogback.service;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ru.ekonomov.blogback.model.Comment;
 import ru.ekonomov.blogback.model.dto.CreateCommentRequest;
 import ru.ekonomov.blogback.model.dto.EditCommentRequest;
 
-import java.sql.SQLException;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Optional;
@@ -24,22 +22,11 @@ public class CommentServiceTest extends AbstractServiceTest {
     @Test
     void createIfPostDoesntExist() {
         var request = new CreateCommentRequest("comment", 42L);
-        var fkViolation = new SQLException("violates foreign key constraint \"fk_comments_post\"", "23503");
         when(commentRepository.create(anyLong(), any(Comment.class)))
-                .thenThrow(new DataIntegrityViolationException("fk_comments_post", fkViolation));
+                .thenReturn(Optional.empty());
 
         var ex = assertThrows(ResponseStatusException.class, () -> commentService.create(42L, request));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-    }
-
-    @Test
-    void createRethrowsNonForeignKeyIntegrityViolation() {
-        var request = new CreateCommentRequest("comment", 42L);
-        var notNullViolation = new SQLException("null value in column \"text\"", "23502");
-        when(commentRepository.create(anyLong(), any(Comment.class)))
-                .thenThrow(new DataIntegrityViolationException("not null", notNullViolation));
-
-        assertThrows(DataIntegrityViolationException.class, () -> commentService.create(42L, request));
     }
 
     @Test

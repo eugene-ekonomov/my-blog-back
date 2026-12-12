@@ -3,7 +3,6 @@ package ru.ekonomov.blogback.repository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import ru.ekonomov.blogback.model.Comment;
 import ru.ekonomov.blogback.model.Post;
@@ -11,7 +10,8 @@ import ru.ekonomov.blogback.model.Post;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
 
@@ -44,10 +44,11 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
     @Test
     void createIfPostDoesntExist() {
         var comment = new Comment(1L, "comment");
-        assertThrows(DataIntegrityViolationException.class, () -> commentRepository.create(1L, comment));
+        assertEquals(Optional.empty(), commentRepository.create(1L, comment));
     }
 
     @Test
+    @SuppressWarnings("SequencedCollectionMethodCanBeUsed")
     void createAndFindAllAndFindById() {
         var post1 = new Post("Title 1", "text 1", List.of("tag1", "tag2"));
         var post1Id = postRepository.create(post1).getId();
@@ -74,7 +75,7 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         assertNotNull(result.get(1).getCreatedAt());
         assertNotNull(result.get(1).getId());
 
-        var comment2Result = commentRepository.findById(post1Id, comment2Db.getId())
+        var comment2Result = commentRepository.findById(post1Id, comment2Db.orElseThrow().getId())
                 .orElseThrow(() -> new AssertionError("comment not found"));
         assertEquals(comment2.getText(), comment2Result.getText());
         assertEquals(comment2.getPostId(), comment2Result.getPostId());
@@ -88,7 +89,7 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         var post = new Post("Title 1", "text 1", List.of("tag1", "tag2"));
         var postId = postRepository.create(post).getId();
         var comment = new Comment(postId, "first comment");
-        var commentId = commentRepository.create(postId, comment).getId();
+        var commentId = commentRepository.create(postId, comment).orElseThrow().getId();
 
         assertEquals(Optional.empty(), commentRepository.findById(7L, commentId));
 
@@ -99,11 +100,11 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         var post1 = new Post("Title 1", "text 1", List.of("tag1", "tag2"));
         var post1Id = postRepository.create(post1).getId();
         var comment1 = new Comment(post1Id, "first comment");
-        var comment1Id = commentRepository.create(post1Id, comment1).getId();
+        var comment1Id = commentRepository.create(post1Id, comment1).orElseThrow().getId();
         var comment2 = new Comment(post1Id, "second comment");
-        var comment2Id = commentRepository.create(post1Id, comment2).getId();
+        var comment2Id = commentRepository.create(post1Id, comment2).orElseThrow().getId();
         var comment3 = new Comment(post1Id, "third comment");
-        var comment3Id = commentRepository.create(post1Id, comment3).getId();
+        var comment3Id = commentRepository.create(post1Id, comment3).orElseThrow().getId();
 
         assertEquals(3, postRepository.findById(post1Id)
                 .orElseThrow(() -> new AssertionError("post not found"))
@@ -130,7 +131,7 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         var comment2Db = commentRepository.create(post1Id, comment2);
 
         var comment2new = new Comment(post1Id, "second comment modified");
-        assertEquals(comment2new.getText(), commentRepository.update(post1Id, comment2Db.getId(), comment2new)
+        assertEquals(comment2new.getText(), commentRepository.update(post1Id, comment2Db.orElseThrow().getId(), comment2new)
                 .orElseThrow(() -> new AssertionError("comment not found"))
                 .getText());
     }
@@ -143,7 +144,7 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         var commentDb = commentRepository.create(postId, comment);
 
         var commentUpdate = new Comment(postId, "second comment modified");
-        assertEquals(Optional.empty(), commentRepository.update(7L, commentDb.getId(), commentUpdate));
+        assertEquals(Optional.empty(), commentRepository.update(7L, commentDb.orElseThrow().getId(), commentUpdate));
     }
 
     @Test
@@ -163,14 +164,14 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         var comment3 = new Comment(post1Id, "third comment");
         commentRepository.create(post1Id, comment3);
 
-        var result = commentRepository.findById(post1Id, comment2Db.getId())
+        var result = commentRepository.findById(post1Id, comment2Db.orElseThrow().getId())
                 .orElseThrow(() -> new AssertionError("comment not found"));
 
         assertEquals("second comment", result.getText());
 
-        assertEquals(1, commentRepository.deleteById(post1Id, comment2Db.getId()));
+        assertEquals(1, commentRepository.deleteById(post1Id, comment2Db.get().getId()));
 
-        assertEquals(Optional.empty(), commentRepository.findById(post1Id, comment2Db.getId()));
+        assertEquals(Optional.empty(), commentRepository.findById(post1Id, comment2Db.get().getId()));
 
         assertEquals(2, commentRepository.findAllByPostId(post1Id).size());
     }
@@ -182,7 +183,7 @@ class JdbcTemplateCommentRepositoryTest extends AbstractIntegrationTest {
         var comment = new Comment(postId, "first comment");
         var commentDb = commentRepository.create(postId, comment);
 
-        assertEquals(0, commentRepository.deleteById(7L, commentDb.getId()));
+        assertEquals(0, commentRepository.deleteById(7L, commentDb.orElseThrow().getId()));
     }
 
     @Test

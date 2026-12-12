@@ -1,16 +1,8 @@
 package ru.ekonomov.blogback.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import ru.ekonomov.blogback.model.dto.CommentResponse;
-import ru.ekonomov.blogback.model.dto.PostResponse;
-
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -36,6 +28,39 @@ public class CommentControllerTest extends AbstractWebTest {
                 .andExpect(status().isCreated())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.text").value("Комментарий к посту"));
+    }
+
+    @Test
+    void createWithDifferentId() throws Exception {
+        var postId = createPostAndGetPostId();
+
+        var jsonComment = """
+                  {
+                    "text": "Комментарий к посту",
+                    "postId": %s
+                  }
+                """.formatted(postId + 42);
+
+        mockMvc.perform(post("/api/posts/{id}/comments", postId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonComment))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createWithoutPostId() throws Exception {
+        var postId = createPostAndGetPostId();
+
+        var jsonComment = """
+                  {
+                    "text": "Комментарий к посту"
+                  }
+                """;
+
+        mockMvc.perform(post("/api/posts/{id}/comments", postId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonComment))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -111,6 +136,82 @@ public class CommentControllerTest extends AbstractWebTest {
     }
 
     @Test
+    void updateWithDifferentPostId() throws Exception {
+        var postId = createPostAndGetPostId();
+
+        var id = createCommentAndGetId(postId, "Комментарий");
+
+        var updatedComment = """
+                  {
+                    "id": %s,
+                    "text": "Исправленный комментарий к посту",
+                    "postId": %s
+                  }
+                """.formatted(id, postId + 42);
+
+        mockMvc.perform(put("/api/posts/{postId}/comments/{id}", postId, id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatedComment))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateWithDifferentId() throws Exception {
+        var postId = createPostAndGetPostId();
+
+        var id = createCommentAndGetId(postId, "Комментарий");
+
+        var updatedComment = """
+                  {
+                    "id": %s,
+                    "text": "Исправленный комментарий к посту",
+                    "postId": %s
+                  }
+                """.formatted(id + 42, postId);
+
+        mockMvc.perform(put("/api/posts/{postId}/comments/{id}", postId, id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatedComment))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateWithoutId() throws Exception {
+        var postId = createPostAndGetPostId();
+        var id = createCommentAndGetId(postId, "Комментарий");
+
+        var updatedComment = """
+                  {
+                    "text": "Исправленный комментарий к посту",
+                    "postId": %s
+                  }
+                """.formatted(postId);
+
+        mockMvc.perform(put("/api/posts/{postId}/comments/{id}", postId, id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatedComment))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateWithoutPostId() throws Exception {
+        var postId = createPostAndGetPostId();
+        var id = createCommentAndGetId(postId, "Комментарий");
+
+        var updatedComment = """
+                  {
+                    "id": %s,
+                    "text": "Исправленный комментарий к посту"
+                  }
+                """.formatted(id);
+
+        mockMvc.perform(put("/api/posts/{postId}/comments/{id}", postId, id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(updatedComment))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void updateWithWrongPostId() throws Exception {
         var postId = createPostAndGetPostId();
 
@@ -122,7 +223,7 @@ public class CommentControllerTest extends AbstractWebTest {
                     "text": "Исправленный комментарий к посту",
                     "postId": %s
                   }
-                """.formatted(id, postId);
+                """.formatted(id, 7L);
 
         mockMvc.perform(put("/api/posts/{postId}/comments/{id}", 7L, id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -239,45 +340,5 @@ public class CommentControllerTest extends AbstractWebTest {
                 .andExpect(status().isNotFound());
     }
 
-    private static PostResponse getPostResponse(MvcResult posted) throws JsonProcessingException, UnsupportedEncodingException {
-        var body = posted.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        return new ObjectMapper().readValue(body, PostResponse.class);
-    }
 
-    private static CommentResponse getCommentResponse(MvcResult commented) throws JsonProcessingException, UnsupportedEncodingException {
-        var body = commented.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        return new ObjectMapper().readValue(body, CommentResponse.class);
-    }
-
-    private long createPostAndGetPostId() throws Exception {
-        var json = """
-                  {
-                      "title": "Название поста 1",
-                      "text": "Текст поста в формате Markdown...",
-                      "tags": ["tag_1", "tag_2"]
-                  }
-                """;
-        var posted = mockMvc.perform(post("/api/posts")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json))
-                .andReturn();
-
-        return getPostResponse(posted).id();
-    }
-
-    private long createCommentAndGetId(long postId, String text) throws Exception {
-        var jsonComment = """
-                  {
-                    "text": "%s",
-                    "postId": %s
-                  }
-                """.formatted(text, postId);
-
-        var comment = mockMvc.perform(post("/api/posts/{id}/comments", postId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(jsonComment))
-                .andReturn();
-
-        return getCommentResponse(comment).id();
-    }
 }

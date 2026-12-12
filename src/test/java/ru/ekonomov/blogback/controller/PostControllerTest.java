@@ -1,17 +1,10 @@
 package ru.ekonomov.blogback.controller;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import ru.ekonomov.blogback.model.dto.PostResponse;
-
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -112,25 +105,32 @@ public class PostControllerTest extends AbstractWebTest {
     }
 
     @Test
-    void delete() throws Exception {
-        var json = """
-                  {
-                      "title": "Название поста 1",
-                      "text": "Текст поста в формате Markdown...",
-                      "tags": ["tag_1", "tag_2"]
-                  }
-                """;
-        var posted = mockMvc.perform(post("/api/posts")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json))
-                .andReturn();
+    void deleteCascade() throws Exception {
+        var postId = createPostAndGetPostId();
+        var commentId = createCommentAndGetId(postId, "Comment 1");
 
-        var id = getPostResponse(posted).id();
-        mockMvc.perform(MockMvcRequestBuilders.delete("/api/posts/{id}", id))
+        var post2Id = createPostAndGetPostId();
+        createCommentAndGetId(post2Id, "Comment 2");
+
+        mockMvc.perform(MockMvcRequestBuilders.delete("/api/posts/{id}", postId))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(MockMvcRequestBuilders.get("/api/posts/{id}", id))
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/posts/{id}", postId))
                 .andExpect(status().isNotFound());
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/posts/{postId}/comments", postId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/posts/{postId}/comments/{commentId}", postId, commentId))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/posts/{id}", post2Id))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/posts/{postId}/comments", post2Id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)));
     }
 
     @Test
@@ -147,21 +147,73 @@ public class PostControllerTest extends AbstractWebTest {
                         .content(json))
                 .andReturn();
 
+        var postedId = getPostResponse(posted).id();
+
         var jsonUpdate = """
                   {
+                      "id": %s,
                       "title": "Название поста другое",
                       "text": "Другой текст поста в формате Markdown...",
                       "tags": ["tag_11", "tag_12", "tag_13"]
                   }
-                """;
+                """.formatted(postedId);
 
-        mockMvc.perform(put("/api/posts/{id}", getPostResponse(posted).id())
+        mockMvc.perform(put("/api/posts/{id}", postedId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(jsonUpdate))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Название поста другое"))
                 .andExpect(jsonPath("$.text").value("Другой текст поста в формате Markdown..."))
                 .andExpect(jsonPath("$.tags", contains("tag_11", "tag_12", "tag_13")));
+    }
+
+    @Test
+    void updateWithDifferentId() throws Exception {
+        var json = """
+                  {
+                      "title": "Название поста 1",
+                      "text": "Текст поста в формате Markdown...",
+                      "tags": ["tag_1", "tag_2"]
+                  }
+                """;
+        var posted = mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andReturn();
+
+        var postedId = getPostResponse(posted).id();
+
+        var jsonUpdate = """
+                  {
+                      "id": %s,
+                      "title": "Название поста другое",
+                      "text": "Другой текст поста в формате Markdown...",
+                      "tags": ["tag_11", "tag_12", "tag_13"]
+                  }
+                """.formatted(postedId + 42);
+
+        mockMvc.perform(put("/api/posts/{id}", postedId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonUpdate))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void updateWithoutId() throws Exception {
+        var postId = createPostAndGetPostId();
+
+        var jsonUpdate = """
+                  {
+                      "title": "Название поста другое",
+                      "text": "Другой текст поста в формате Markdown...",
+                      "tags": ["tag_11", "tag_12"]
+                  }
+                """;
+
+        mockMvc.perform(put("/api/posts/{id}", postId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonUpdate))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -218,8 +270,4 @@ public class PostControllerTest extends AbstractWebTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_OCTET_STREAM));
     }
 
-    private static PostResponse getPostResponse(MvcResult posted) throws JsonProcessingException, UnsupportedEncodingException {
-        var body = posted.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        return new ObjectMapper().readValue(body, PostResponse.class);
-    }
 }
