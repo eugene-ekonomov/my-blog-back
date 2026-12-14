@@ -14,6 +14,12 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/blog
       - SPRING_DATASOURCE_USERNAME=blog_user
       - SPRING_DATASOURCE_PASSWORD=blog_pass
+    healthcheck:
+      test: [ "CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080" ]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
   db:
     image: postgres:16-alpine
     container_name: blog-db
