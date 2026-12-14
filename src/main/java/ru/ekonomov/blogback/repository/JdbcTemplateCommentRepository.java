@@ -57,11 +57,12 @@ public class JdbcTemplateCommentRepository implements CommentRepository {
     public Optional<Comment> create(long postId, Comment comment) {
         return jdbcTemplate.query("""
                                 insert into comments(post_id, text)
-                                select ?, ?
-                                    where exists (select 1 from posts where id = ?)
+                                select p.id, ?
+                                  from posts p
+                                 where p.id = ?
+                                   for key share
                                 returning id, post_id, text, created_at""",
                         COMMENT_ROW_MAPPER,
-                        postId,
                         comment.getText(),
                         postId)
                 .stream().findFirst();
