@@ -3,6 +3,7 @@ package ru.ekonomov.blogback.controller;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import ru.ekonomov.blogback.model.dto.CommentResponse;
 import ru.ekonomov.blogback.model.dto.CreateCommentRequest;
 import ru.ekonomov.blogback.model.dto.EditCommentRequest;
@@ -35,6 +36,9 @@ public class CommentController {
     @ResponseStatus(HttpStatus.CREATED)
     public CommentResponse createComment(@PathVariable long postId,
                                          @Valid @RequestBody CreateCommentRequest request) {
+        if (!request.postId().equals(postId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "postId in body does not match postId in path");
+        }
         return commentService.create(postId, request);
     }
 
@@ -42,6 +46,9 @@ public class CommentController {
     public CommentResponse updateComment(@PathVariable long postId,
                                          @PathVariable long id,
                                          @Valid @RequestBody EditCommentRequest request) {
+        if (!request.postId().equals(postId) || !request.id().equals(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "postId or id in body does not match postId or id in path");
+        }
         return commentService.update(postId, id, request);
     }
 

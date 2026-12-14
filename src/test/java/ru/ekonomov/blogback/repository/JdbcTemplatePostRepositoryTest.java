@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import ru.ekonomov.blogback.model.Comment;
 import ru.ekonomov.blogback.model.Post;
 
 import java.util.List;
@@ -17,6 +18,9 @@ class JdbcTemplatePostRepositoryTest extends AbstractIntegrationTest {
 
     @Autowired
     private PostRepository postRepository;
+
+    @Autowired
+    private CommentRepository commentRepository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -80,6 +84,10 @@ class JdbcTemplatePostRepositoryTest extends AbstractIntegrationTest {
         postRepository.create(post4);
         var post5 = new Post("five", "Message 5 text", List.of("tag6", "tag32"));
         postRepository.create(post5);
+        var post6 = new Post("first_string", "Message 6 text", List.of("tag221", "tag222"));
+        postRepository.create(post6);
+        var post7 = new Post("first%string", "Message 7 text", List.of("tag321", "tag323"));
+        postRepository.create(post7);
     }
 
     @Test
@@ -88,8 +96,8 @@ class JdbcTemplatePostRepositoryTest extends AbstractIntegrationTest {
 
         assertEquals(2, postRepository.findPage(null, null, 1, 2).size());
         assertEquals(2, postRepository.findPage(null, null, 2, 2).size());
-        assertEquals(1, postRepository.findPage(null, null, 3, 2).size());
-        assertEquals(0, postRepository.findPage(null, null, 4, 2).size());
+        assertEquals(2, postRepository.findPage(null, null, 3, 2).size());
+        assertEquals(1, postRepository.findPage(null, null, 4, 2).size());
     }
 
     @Test
@@ -97,9 +105,11 @@ class JdbcTemplatePostRepositoryTest extends AbstractIntegrationTest {
         fillForPaginationAndSearch();
 
         assertEquals(2, postRepository.findPage("", null, 1, 2).size());
-        assertEquals(1, postRepository.findPage("first", null, 1, 2).size());
-        assertEquals(1, postRepository.findPage("FIRST", null, 1, 2).size());
-        assertEquals(1, postRepository.findPage("first string", null, 1, 2).size());
+        assertEquals(3, postRepository.findPage("first", null, 1, 5).size());
+        assertEquals(1, postRepository.findPage("first_string", null, 1, 2).size());
+        assertEquals(1, postRepository.findPage("first%string", null, 1, 2).size());
+        assertEquals(3, postRepository.findPage("FIRST", null, 1, 5).size());
+        assertEquals(1, postRepository.findPage("first string", null, 1, 5).size());
         assertEquals(0, postRepository.findPage("first wrong", null, 1, 2).size());
         assertEquals(1, postRepository.findPage(null, List.of("tag3"), 2, 2).size());
         assertEquals(1, postRepository.findPage(null, List.of("tag3", "tag4"), 1, 2).size());
@@ -112,7 +122,9 @@ class JdbcTemplatePostRepositoryTest extends AbstractIntegrationTest {
     void count() {
         fillForPaginationAndSearch();
 
-        assertEquals(1, postRepository.count("first", null));
+        assertEquals(3, postRepository.count("first", null));
+        assertEquals(1, postRepository.count("first_", null));
+        assertEquals(1, postRepository.count("first%", null));
         assertEquals(3, postRepository.count(null, List.of("tag3")));
         assertEquals(1, postRepository.count(null, List.of("tag3", "tag4")));
         assertEquals(1, postRepository.count("third", List.of("tag3", "tag4")));
@@ -221,5 +233,32 @@ class JdbcTemplatePostRepositoryTest extends AbstractIntegrationTest {
     void findImageIfPostDoesntExist() {
         var result = postRepository.findImage(42);
         assertEquals(Optional.empty(), result);
+    }
+
+    @Test
+    void deleteByIdCascadesComments() {
+        var post1 = new Post("Title 1", "text 1", List.of("tag1", "tag2"));
+        var post1Id = postRepository.create(post1).getId();
+        var comment1 = new Comment(post1Id, "first comment");
+        commentRepository.create(post1Id, comment1);
+        var comment2 = new Comment(post1Id, "second comment");
+        commentRepository.create(post1Id, comment2);
+
+        var post2 = new Post("Title 2", "text 2", List.of("tag3", "tag2"));
+        var post2Id = postRepository.create(post2).getId();
+        var comment21 = new Comment(post2Id, "first comment");
+        commentRepository.create(post2Id, comment21);
+        var comment22 = new Comment(post2Id, "second comment");
+        commentRepository.create(post2Id, comment22);
+        var comment23 = new Comment(post2Id, "third comment");
+        commentRepository.create(post2Id, comment23);
+
+        assertEquals(2, commentRepository.findAllByPostId(post1Id).size());
+        assertEquals(3, commentRepository.findAllByPostId(post2Id).size());
+
+        postRepository.deleteById(post2Id);
+
+        assertEquals(2, commentRepository.findAllByPostId(post1Id).size());
+        assertEquals(0, commentRepository.findAllByPostId(post2Id).size());
     }
 }

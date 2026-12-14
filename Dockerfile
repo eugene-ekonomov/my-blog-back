@@ -1,8 +1,11 @@
-FROM tomcat:11-jdk21
-RUN rm -rf /usr/local/tomcat/webapps/*
-COPY target/ROOT.war /usr/local/tomcat/webapps/ROOT.war
+FROM eclipse-temurin:21-jre
 
-RUN useradd --system --uid 10001 --shell /usr/sbin/nologin appuser \
-    && chown -R 10001:0 /usr/local/tomcat \
-    && chmod -R g+rwX /usr/local/tomcat
+RUN useradd --uid 10001 --create-home appuser
+
+WORKDIR /app
+COPY --chown=10001:10001 build/libs/app.jar app.jar
+
 USER 10001
+
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]

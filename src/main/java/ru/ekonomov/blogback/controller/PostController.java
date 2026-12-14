@@ -1,10 +1,12 @@
 package ru.ekonomov.blogback.controller;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import ru.ekonomov.blogback.model.dto.CreatePostRequest;
 import ru.ekonomov.blogback.model.dto.EditPostRequest;
 import ru.ekonomov.blogback.model.dto.PostResponse;
@@ -37,7 +39,7 @@ public class PostController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PostResponse createPost(@RequestBody CreatePostRequest request) {
+    public PostResponse createPost(@Valid @RequestBody CreatePostRequest request) {
         return postService.create(request);
     }
 
@@ -56,7 +58,10 @@ public class PostController {
 
     @PutMapping("/{id}")
     public PostResponse updatePost(@PathVariable long id,
-                                   @RequestBody EditPostRequest request) {
+                                   @Valid @RequestBody EditPostRequest request) {
+        if (!request.id().equals(id)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "id in body does not match id in path");
+        }
         return postService.update(id, request);
     }
 

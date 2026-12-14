@@ -10,7 +10,7 @@ public interface CommentRepository {
 
     Optional<Comment> findById(long postId, long id);
 
-    Comment create(long postId, Comment comment);
+    Optional<Comment> create(long postId, Comment comment);
 
     Optional<Comment> update(long postId, long id, Comment comment);
 

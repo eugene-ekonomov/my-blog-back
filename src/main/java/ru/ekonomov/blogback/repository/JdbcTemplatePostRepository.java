@@ -34,9 +34,7 @@ public class JdbcTemplatePostRepository implements PostRepository {
     @Override
     public List<Post> findPage(String titleSearch, List<String> tags, int pageNumber, int pageSize) {
         String[] tagFilter = tags == null ? new String[0] : tags.toArray(String[]::new);
-        String titlePattern = titleSearch == null || titleSearch.isBlank()
-                ? null
-                : "%" + titleSearch + "%";
+        String titlePattern = toTitlePattern(titleSearch);
 
         return jdbcTemplate.query("""
                         select ps.id, ps.title, ps.text, ps.tags, ps.likes_count,
@@ -58,9 +56,7 @@ public class JdbcTemplatePostRepository implements PostRepository {
     @Override
     public int count(String titleSearch, List<String> tags) {
         String[] tagFilter = tags == null ? new String[0] : tags.toArray(String[]::new);
-        String titlePattern = titleSearch == null || titleSearch.isBlank()
-                ? null
-                : "%" + titleSearch + "%";
+        String titlePattern = toTitlePattern(titleSearch);
 
         Integer total = jdbcTemplate.queryForObject("""
                         select count(*)
@@ -107,8 +103,8 @@ public class JdbcTemplatePostRepository implements PostRepository {
                                   text = ?,
                                   tags = ?
                             where ps.id = ?
-                        returning ps.id, ps.title, ps.text, ps.tags, ps.likes_count, 
-                        (select count(*) from comments c where c.post_id = ps.id) as comments_count, 
+                        returning ps.id, ps.title, ps.text, ps.tags, ps.likes_count,
+                        (select count(*) from comments c where c.post_id = ps.id) as comments_count,
                         ps.created_at""",
                 POST_ROW_MAPPER,
                 post.getTitle(),
@@ -154,5 +150,15 @@ public class JdbcTemplatePostRepository implements PostRepository {
                 (res, rownum) -> res.getBytes("image_data"),
                 id);
         return results.isEmpty() ? Optional.empty() : Optional.ofNullable(results.getFirst());
+    }
+
+    private static String toTitlePattern(String search) {
+        return search == null || search.isBlank() ? null : "%" + escapeLike(search) + "%";
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }
